@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jathakam matching</title>
+<meta name="claude:search" content="A horoscope matching tool for marriage in the Indian tradition. Upload or paste the bride's and groom's biodata, or type birth date, time and star; the page finds each person's nakshatra and rasi from the Moon's position and scores the match on the 10 South Indian poruthams and the 36-point Ashtakoota guna milan. Turmeric and kumkum colours with a South Indian rasi chart. Also called kundli milan, porutham, jathaka porutham or guna matching.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rozha+One&family=Mukta:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#170d10);--ink:light-dark(#2a1418,#f6ebe3);--mut:light-dark(#6e5458,#c4adab);--hal:light-dark(#f4b400,#7a5600);--kum:light-dark(#b5102b,#ff5a6e);--grn:light-dark(#0e6b3f,#4fd18b);--card:light-dark(#ffffff,#22141a);--line:light-dark(#ead9c4,#3d2830);--soft:light-dark(#fff4d4,#2b1a20)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Mukta,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Rozha One",Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--kum);outline-offset:2px}
+.note{font-size:13.5px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--hal);color:#2a1418}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:36px}
+.hero h1{font-size:clamp(36px,6vw,56px);color:#5a0614}
+.hero p{font-size:18px;max-width:34em;margin:14px 0 0}
+.hero .steps{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.hero .steps span{background:#fff8e0;border-radius:99px;padding:5px 14px;font-weight:600;font-size:14.5px}
+.chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(64px,1fr));border:3px solid #5a0614;background:#fff8e0;aspect-ratio:1;max-width:420px;width:100%;justify-self:center}
+.chart div{border:1.5px solid #5a0614;padding:5px 7px;font-size:13px;display:flex;flex-direction:column;gap:3px;color:#5a0614}
+.chart .mid{grid-column:2/4;grid-row:2/4;align-items:center;justify-content:center;text-align:center;font-family:"Rozha One",serif;font-size:clamp(18px,3vw,26px);background:#b5102b;color:#fff8e0;border:0}
+.chart b{font-weight:700;border-radius:6px;padding:1px 6px;font-size:12.5px;width:max-content;max-width:100%}
+.chart .g{background:#0e6b3f;color:#fff}.chart .b{background:#b5102b;color:#fff}
+@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="hero">
+ <div class="wrap">
+  <div>
+   <h1>Jathakam matching for marriage</h1>
+   <p>Upload the bride's and groom's biodata. The page reads the birth details, works out each person's janma nakshatra and rasi from the Moon's position, and checks the 10 poruthams and the 36 gunas.</p>
+   <div class="steps"><span>1 · Upload both biodatas</span><span>2 · Check the details</span><span>3 · See the match</span></div>
+  </div>
+  <div class="chart" id="chart" aria-label="South Indian rasi chart showing the bride's and groom's Moon signs"></div>
+ </div>
+</header>
+
+<style>
+.people{padding-block:34px}
+.people .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;border-top:6px solid var(--c)}
+.pc h2{font-size:28px;color:var(--c)}
+.drop{margin:14px 0;border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;background:var(--soft);cursor:pointer}
+.drop.on{border-color:var(--c)}
+.drop strong{display:block}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:10px}
+.row.three{grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr)}
+label{display:flex;flex-direction:column;font-size:14px;font-weight:600;color:var(--mut);gap:4px}
+input,select,textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 11px;min-height:44px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.btn{min-height:44px;border-radius:10px;border:0;padding:0 18px;font-weight:700;cursor:pointer;background:var(--c,var(--kum));color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.calc{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:14.5px}
+.warn{color:var(--kum);font-weight:600}
+.status{font-size:14px;margin-top:6px;min-height:1.4em}
+details.paste{margin-top:6px}details.paste summary{cursor:pointer;font-size:14.5px;font-weight:600;color:var(--mut);padding:6px 0}
+.go{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:22px}
+@media(max-width:760px){.people .grid{grid-template-columns:minmax(0,1fr)}.row.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+</style>
+<section class="people wrap">
+ <div class="grid" id="cards"></div>
+ <div class="go"><button class="btn" id="match" style="font-size:18px;padding:0 28px">Match horoscopes</button><span class="note" id="sampleNote">Sample details are filled in — upload or type your own.</span></div>
+</section>
+
+<style>
+.res{background:var(--card);border-top:1px solid var(--line);padding-block:36px}
+.top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+.big{border-radius:16px;padding:20px;background:var(--soft)}
+.big .n{font-family:"Rozha One",serif;font-size:56px;line-height:1}
+.big .n small{font-size:24px;color:var(--mut)}
+.verdict{background:var(--kum);color:#fff}
+.verdict h2{font-size:30px}
+.verdict.ok{background:var(--grn)}
+.sec{margin-top:34px}
+.sec h3{font-size:26px;margin-bottom:12px}
+.bars{display:grid;gap:10px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.5em;gap:12px;align-items:center}
+.bar .t{height:16px;background:var(--soft);border-radius:99px;overflow:hidden}
+.bar .t i{display:block;height:100%;background:var(--grn);border-radius:99px}
+.bar .t i.lo{background:var(--kum)}.bar .t i.md{background:var(--hal)}
+.bar .why{grid-column:1/-1;font-size:14px;color:var(--mut);margin-top:-6px}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.po{border:1px solid var(--line);border-radius:12px;padding:12px 14px;border-left:6px solid var(--k)}
+.po b{display:block;font-size:17px}.po span{font-size:14px;color:var(--mut)}
+.po em{font-style:normal;font-weight:700;color:var(--k);font-size:14px}
+.dosha{display:grid;gap:10px}
+.dosha div{padding:12px 14px;border-radius:12px;background:var(--soft)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4em}}
+</style>
+<section class="res" id="res" hidden><div class="wrap" id="out"></div></section>
+
+<style>
+footer{padding:26px 0 40px;font-size:14px;color:var(--mut)}
+footer p{max-width:70em}
+</style>
+<footer class="wrap">
+ <p>How it works: the Moon's sidereal position is computed with Meeus's lunar theory and the Lahiri ayanamsa, using the birth time and time zone (default IST, +5:30). Nakshatra and rasi decide both matching systems. Birth place is kept for reference; it does not change the Moon's star. Mangal (Kuja) dosha, lagna and dasa need the full chart and are not checked here — confirm with your family astrologer before deciding.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+<script>
+{
+const NAK=["Ashwini","Bharani","Krittika","Rohini","Mrigashira","Ardra","Punarvasu","Pushya","Ashlesha","Magha","Purva Phalguni","Uttara Phalguni","Hasta","Chitra","Swati","Vishakha","Anuradha","Jyeshtha","Mula","Purva Ashadha","Uttara Ashadha","Shravana","Dhanishta","Shatabhisha","Purva Bhadrapada","Uttara Bhadrapada","Revati"];
+const NAKT=["Aswini","Bharani","Krittika","Rohini","Mrigasira","Arudra","Punarvasu","Pushyami","Aslesha","Makha","Pubba","Uttara","Hasta","Chitta","Swati","Visakha","Anuradha","Jyeshta","Moola","Purvashadha","Uttarashadha","Sravanam","Dhanishta","Satabhisham","Purvabhadra","Uttarabhadra","Revati"];
+const RASI=["Mesha","Vrishabha","Mithuna","Karka","Simha","Kanya","Tula","Vrischika","Dhanus","Makara","Kumbha","Meena"];
+const RASIT=["Mesham","Vrishabham","Mithunam","Karkatakam","Simham","Kanya","Tula","Vrischikam","Dhanus","Makaram","Kumbham","Meenam"];
+const LORD=["Mars","Venus","Mercury","Moon","Sun","Mercury","Venus","Mars","Jupiter","Saturn","Saturn","Jupiter"];
+const GANA="DMRMDMDDRRMMDRDRDRRMMDRRMMD";const GN={D:"Deva",M:"Manushya",R:"Rakshasa"};
+const YONI=[0,1,2,3,3,4,5,2,5,6,6,7,8,9,8,9,10,10,4,11,12,11,13,0,13,7,1];
+const ANI=["Horse","Elephant","Sheep","Serpent","Dog","Cat","Rat","Cow","Buffalo","Tiger","Deer","Monkey","Mongoose","Lion"];
+const YM=[[4,2,2,3,2,2,2,1,0,1,3,3,2,1],[2,4,3,3,2,2,2,2,3,1,2,3,2,0],[2,3,4,2,1,2,1,3,3,1,2,0,3,1],[3,3,2,4,2,1,1,1,1,2,2,2,0,2],[2,2,1,2,4,2,1,2,2,1,0,2,1,1],[2,2,2,1,2,4,0,2,2,1,3,3,2,1],[2,2,1,1,1,0,4,2,2,2,2,2,1,2],[1,2,3,1,2,2,2,4,3,0,3,2,2,1],[0,3,3,1,2,2,2,3,4,1,2,2,2,1],[1,1,1,2,1,1,2,0,1,4,1,1,2,1],[3,2,2,2,0,3,2,3,2,1,4,2,2,1],[3,3,0,2,2,3,2,2,2,1,2,4,3,2],[2,2,3,0,1,2,1,2,2,2,2,3,4,2],[1,0,1,2,1,1,2,1,1,1,1,2,2,4]];
+const NADI=i=>[0,1,2,2,1,0][i%6];const NADN=["Aadi","Madhya","Antya"];
+const RAJ=i=>[0,1,2,3,4,3,2,1,0][i%9];const RAJN=["Pada (feet)","Kati (waist)","Nabhi (navel)","Kantha (neck)","Siro (head)"];
+const VEDHA=[[0,17],[1,16],[2,15],[3,14],[5,21],[6,20],[7,19],[8,18],[9,26],[10,25],[11,24],[12,23],[4,13],[13,22],[4,22]];
+const VASYA={0:[4,7],1:[3,6],2:[5],3:[7,8],4:[6],5:[2,11],6:[9,5],7:[3],8:[11],9:[0,10],10:[0],11:[9]};
+const FR={Sun:{f:["Moon","Mars","Jupiter"],e:["Venus","Saturn"]},Moon:{f:["Sun","Mercury"],e:[]},Mars:{f:["Sun","Moon","Jupiter"],e:["Mercury"]},Mercury:{f:["Sun","Venus"],e:["Moon"]},Jupiter:{f:["Sun","Moon","Mars"],e:["Mercury","Venus"]},Venus:{f:["Mercury","Saturn"],e:["Sun","Moon"]},Saturn:{f:["Mercury","Venus"],e:["Sun","Moon","Mars"]}};
+const rel=(a,b)=>FR[a].f.includes(b)?"F":FR[a].e.includes(b)?"E":"N";
+const VARNA=[1,2,3,0,1,2,3,0,1,2,3,0];// 0 Brahmin,1 Kshatriya,2 Vaishya,3 Shudra
+const VN=["Brahmin","Kshatriya","Vaishya","Shudra"];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---- Moon (Meeus ch.47, main terms) ----
+const T47=[[0,0,1,0,6288774],[2,0,-1,0,1274027],[2,0,0,0,658314],[0,0,2,0,213618],[0,1,0,0,-185116],[0,0,0,2,-114332],[2,0,-2,0,58793],[2,-1,-1,0,57066],[2,0,1,0,53322],[2,-1,0,0,45758],[0,1,-1,0,-40923],[1,0,0,0,-34720],[0,1,1,0,-30383],[2,0,0,-2,15327],[0,0,1,2,-12528],[0,0,1,-2,10980],[4,0,-1,0,10675],[0,0,3,0,10034],[4,0,-2,0,8548],[2,1,-1,0,-7888],[2,1,0,0,-6766],[1,0,-1,0,-5163],[1,1,0,0,4987],[2,-1,1,0,4036],[2,0,2,0,3994],[4,0,0,0,3861],[2,0,-3,0,3665],[0,1,-2,0,-2689],[2,0,-1,2,-2602],[2,-1,-2,0,2390],[1,0,1,0,-2348],[2,-2,0,0,2236],[0,1,2,0,-2120],[0,2,0,0,-2069],[2,-2,-1,0,2048],[2,0,1,-2,-1773],[2,0,0,2,-1595],[4,-1,-1,0,1215],[0,0,2,2,-1110],[3,0,-1,0,-892],[2,1,1,0,-810],[4,-1,-2,0,759],[0,2,-1,0,-713],[2,2,-1,0,-700],[2,1,-2,0,691],[2,-1,0,-2,596],[4,0,1,0,549],[0,0,4,0,537],[4,-1,0,0,520],[1,0,-2,0,-487]];
+const rad=d=>d*Math.PI/180,norm=d=>((d%360)+360)%360;
+function jd(y,m,d,h){if(m<=2){y--;m+=12}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+h/24+B-1524.5}
+function moonSid(J){const T=(J-2451545)/36525;const Lp=218.3164477+481267.88123421*T-0.0015786*T*T,D=297.8501921+445267.1114034*T-0.0018819*T*T,M=357.5291092+35999.0502909*T,Mp=134.9633964+477198.8675055*T+0.0087414*T*T,F=93.272095+483202.0175233*T-0.0036539*T*T,E=1-0.002516*T-0.0000074*T*T;let s=0;for(const [a,b,c,f,k] of T47){s+=k*Math.pow(E,Math.abs(b))*Math.sin(rad(a*D+b*M+c*Mp+f*F))}const A1=119.75+131.849*T,A2=53.09+479264.29*T;s+=3958*Math.sin(rad(A1))+1962*Math.sin(rad(Lp-F))+318*Math.sin(rad(A2));const om=125.04452-1934.136261*T,nut=-17.2/3600*Math.sin(rad(om));const trop=norm(Lp+s/1e6+nut);const ay=23.8531+0.0139694*(J-2451545)/365.25;return norm(trop-ay)}
+function fromBirth(p){if(!p.dob||!p.tob)return null;const [y,m,d]=p.dob.split("-").map(Number),[hh,mm]=p.tob.split(":").map(Number);if(!y||!m||!d||isNaN(hh))return null;const tz=parseFloat(p.tz);const J=jd(y,m,d,hh+(mm||0)/60-(isNaN(tz)?5.5:tz));const L=moonSid(J);const n=Math.floor(L/(40/3));const pada=Math.floor((L%(40/3))/(10/3))+1;const edge=Math.min(L%(10/3),10/3-L%(10/3));return{L,n,pada,r:Math.floor(L/30),edge}}
+
+// ---- state ----
+const P=[{k:"bride",title:"Bride",c:"#0e6b3f",name:"Lakshmi",dob:"1998-03-14",tob:"06:40",tz:"5.5",place:"Vijayawada",n:3,pada:2},{k:"groom",title:"Groom",c:"#b5102b",name:"Ravi Kumar",dob:"1995-08-22",tob:"21:15",tz:"5.5",place:"Hyderabad",n:12,pada:1}];
+const cards=document.getElementById("cards");
+const nakOpts=NAK.map((x,i)=>`<option value="${i}">${x} (${NAKT[i]})</option>`).join("");
+cards.innerHTML=P.map((p,i)=>`<article class="pc" style="--c:${p.c}" id="pc${i}">
+<h2>${p.title}</h2>
+<div class="drop" tabindex="0" role="button" id="dz${i}"><strong>Upload ${p.title.toLowerCase()}'s biodata</strong><span class="note">Photo, screenshot or PDF — tap or drop here</span><input type="file" id="f${i}" accept="image/*,application/pdf,.txt" hidden></div>
+<details class="paste"><summary>Or paste biodata text</summary><textarea id="tx${i}" placeholder="Paste the biodata here (Telugu or English)"></textarea><button class="btn" style="margin-top:8px" id="tb${i}">Read this text</button></details>
+<div class="status" id="st${i}"></div>
+<div class="row"><label>Name<input id="name${i}" autocomplete="off"></label><label>Birth place<input id="place${i}" autocomplete="off"></label></div>
+<div class="row three"><label>Date of birth<input type="date" id="dob${i}"></label><label>Time<input type="time" id="tob${i}"></label><label>Time zone<select id="tz${i}"><option value="5.5">IST +5:30</option><option value="4">Gulf +4:00</option><option value="3">+3:00</option><option value="1">UK summer +1</option><option value="0">UK / GMT 0</option><option value="-4">US East summer −4</option><option value="-5">US East −5</option><option value="-7">US West summer −7</option><option value="-8">US West −8</option><option value="8">Singapore +8</option><option value="10">Australia East +10</option></select></label></div>
+<div class="row"><label>Janma nakshatra<select id="n${i}">${nakOpts}</select></label><label>Pada<select id="pada${i}"><option>1</option><option>2</option><option>3</option><option>4</option></select></label></div>
+<div class="calc" id="calc${i}"></div>
+</article>`).join("");
+const $=id=>document.getElementById(id);
+function load(i){const p=P[i];for(const f of["name","place","dob","tob","tz"])$(f+i).value=p[f]||"";$("n"+i).value=p.n;$("pada"+i).value=p.pada}
+function read(i){const p=P[i];for(const f of["name","place","dob","tob","tz"])p[f]=$(f+i).value;p.n=+$("n"+i).value;p.pada=+$("pada"+i).value;p.r=Math.floor((p.n*4+p.pada-1)/9);p.deg=(p.n*4+p.pada-1)*10/3+5/3}
+function recompute(i,from){read(i);const p=P[i],c=fromBirth(p),el=$("calc"+i);let h="";
+ if(c){if(from!=="select"){p.n=c.n;p.pada=c.pada;$("n"+i).value=c.n;$("pada"+i).value=c.pada;read(i)}
+  h=`Moon at <b>${c.L.toFixed(2)}°</b> sidereal → <b>${NAK[c.n]}</b> pada ${c.pada}, <b>${RASI[c.r]}</b> rasi.`;
+  if(c.n!==p.n||c.pada!==p.pada)h+=` <span class="warn">You chose ${NAK[p.n]} pada ${p.pada} instead — that will be used.</span>`;
+  if(c.edge<0.25)h+=` <span class="warn">The Moon is close to a pada boundary — a birth time off by ~${Math.max(5,Math.round(c.edge/0.55*60))} min could change it. Cross-check with the biodata.</span>`;
+  if(p.claim!=null&&p.claim!==c.n)h+=` <span class="warn">Biodata says ${NAK[p.claim]}; calculation gives ${NAK[c.n]}. Check the birth time, or pick the star above.</span>`;
+ }else h=`Rasi: <b>${RASI[p.r]} (${RASIT[p.r]})</b>. Add date and time of birth to calculate the star, or set it above from the biodata.`;
+ el.innerHTML=h;drawChart()}
+P.forEach((p,i)=>{load(i);recompute(i);
+ for(const f of["dob","tob","tz"])$(f+i).addEventListener("change",()=>{P[i].claim=null;recompute(i)});
+ for(const f of["name","place"])$(f+i).addEventListener("input",()=>{read(i);drawChart()});
+ for(const f of["n","pada"])$(f+i).addEventListener("change",()=>recompute(i,"select"));
+ const dz=$("dz"+i),fi=$("f"+i);
+ dz.addEventListener("click",()=>fi.click());dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fi.click()}});
+ dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("on")});dz.addEventListener("dragleave",()=>dz.classList.remove("on"));
+ dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("on");if(e.dataTransfer.files[0])ingest(i,e.dataTransfer.files[0])});
+ fi.addEventListener("change",()=>{if(fi.files[0])ingest(i,fi.files[0]);fi.value=""});
+ $("tb"+i).addEventListener("click",()=>{const t=$("tx"+i).value.trim();if(t)extract(i,t,[])});
+});
+
+// ---- chart ----
+function drawChart(){const pos=[[0,1],[0,2],[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],[3,0],[2,0],[1,0],[0,0]];// Meena top-left, clockwise from Mesha
+ const cells=Array(16).fill(null);const order=[11,0,1,2,10,null,null,3,9,null,null,4,8,7,6,5];
+ const by={};P.forEach((p,i)=>{(by[p.r]=by[p.r]||[]).push(i)});
+ let h="";order.forEach((r,k)=>{if(r===null){if(k===5)h+=`<div class="mid">${esc(P[0].name||"Bride")}<br>&amp;<br>${esc(P[1].name||"Groom")}</div>`;return}
+  h+=`<div><span>${RASI[r]}</span>${(by[r]||[]).map(i=>`<b class="${i?'b':'g'}">${i?'Groom':'Bride'} ☾ ${NAK[P[i].n]}</b>`).join("")}</div>`});
+ $("chart").innerHTML=h}
+
+// ---- reading biodata ----
+let sample=null;window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{});
+const st=(i,m,w)=>{const e=$("st"+i);e.textContent=m;e.className="status"+(w?" warn":"")};
+async function pdfImages(file){const lib=window.pdfjsLib;if(!lib)throw new Error("PDF reader still loading — try again in a moment");if(!lib.GlobalWorkerOptions.workerSrc)lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];let text="";
+ for(let n=1;n<=Math.min(doc.numPages,2);n++){const pg=await doc.getPage(n);try{const tc=await pg.getTextContent();text+=tc.items.map(x=>x.str).join(" ")+"\n"}catch(e){}
+  const vp=pg.getViewport({scale:1.6});const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;out.push(await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85)))}
+ return{images:out,text}}
+async function shrink(file){try{const bm=await createImageBitmap(file);const s=Math.min(1,1800/Math.max(bm.width,bm.height));const cv=document.createElement("canvas");cv.width=bm.width*s;cv.height=bm.height*s;cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,"image/jpeg",0.88))}catch(e){return file}}
+async function ingest(i,file){
+ if(!sample){st(i,"Reading uploads isn't available in this view. Type the date, time and star from the biodata below.",1);return}
+ st(i,"Opening "+file.name+"…");
+ try{if(/\.txt$/i.test(file.name)||file.type.startsWith("text/"))return extract(i,await file.text(),[]);
+  if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){const {images,text}=await pdfImages(file);return extract(i,text,images)}
+  if(file.type.startsWith("image/"))return extract(i,"",[await shrink(file)]);
+  st(i,"Please upload a photo, screenshot or PDF of the biodata.",1)}catch(e){st(i,"Couldn't open that file: "+e.message,1)}}
+async function extract(i,text,images){
+ if(!sample){st(i,"Reading biodata isn't available in this view. Type the details below.",1);return}
+ st(i,"Reading the biodata…");
+ const prompt=`You are reading an Indian marriage biodata (it may be in English, Telugu, Tamil, Kannada, Hindi or mixed). Extract the person's birth details. Reply with ONLY a JSON object, no other text:
+{"name":string|null,"dob":"YYYY-MM-DD"|null,"tob":"HH:MM" 24-hour|null,"place":string|null,"nakshatra":one of ${JSON.stringify(NAK)} or null,"pada":1-4|null,"rasi":one of ${JSON.stringify(RASI)} or null,"gender":"male"|"female"|null}
+Map regional names to these (e.g. Pushyami→Pushya, Arudra→Ardra, Makha→Magha, Pubba→Purva Phalguni, Uttara→Uttara Phalguni, Chitta→Chitra, Moola→Mula, Sravanam→Shravana, Satabhisham→Shatabhisha, Karkatakam→Karka, Simham→Simha, Meenam→Meena, Vrischikam→Vrischika). Convert AM/PM and "hrs" times to 24-hour. Use null for anything not written; never guess.${text?"\n\nBiodata text:\n"+text.slice(0,6000):""}`;
+ try{let v;const opts={modelTier:"default"};if(images.length)opts.images=images;
+  if(sample.json)v=await sample.json(prompt,opts);else{const r=await sample(prompt,opts);v=JSON.parse(r.text.match(/\{[\s\S]*\}/)[0])}
+  if(typeof v==="string")v=JSON.parse(v.match(/\{[\s\S]*\}/)[0]);
+  apply(i,v)}catch(e){st(i,e.code==="rate_limited"?"Too many requests — wait a minute and try again.":e.code==="not_granted"?"Reading biodata wasn't allowed. Type the details below.":"Couldn't read it clearly. Try a sharper photo, or type the details below.",1)}}
+function apply(i,v){const p=P[i];const got=[];
+ if(v.name){$("name"+i).value=v.name;got.push("name")}
+ if(v.place){$("place"+i).value=v.place;got.push("place")}
+ if(v.dob&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)){$("dob"+i).value=v.dob;got.push("date")}
+ if(v.tob&&/^\d{1,2}:\d{2}$/.test(v.tob)){$("tob"+i).value=v.tob.padStart(5,"0");got.push("time")}
+ const ni=NAK.indexOf(v.nakshatra),ri=RASI.indexOf(v.rasi);
+ if(!v.dob||!v.tob){if(v.dob)$("tob"+i).value="";}
+ p.claim=ni>=0?ni:null;
+ const hasBirth=$("dob"+i).value&&$("tob"+i).value&&v.dob&&v.tob;
+ if(hasBirth)recompute(i);
+ else{ if(!v.dob||!v.tob){$("dob"+i).value=v.dob||"";$("tob"+i).value=v.tob||""}
+  if(ni>=0){let pd=v.pada>=1&&v.pada<=4?v.pada:1;if(!(v.pada>=1)&&ri>=0){for(let k=1;k<=4;k++)if(Math.floor((ni*4+k-1)/9)===ri){pd=k;break}}$("n"+i).value=ni;$("pada"+i).value=pd;got.push("star")}
+  recompute(i,"select")}
+ if(ni>=0&&hasBirth)got.push("star");
+ st(i,got.length?`Read: ${got.join(", ")}. Please check the details below.`:"Couldn't find birth details in it — please type them below.",!got.length);
+ if(!hasBirth&&ni<0)st(i,"No birth time or star found — please type them below.",1);
+ $("sampleNote").textContent="";}
+
+// ---- matching ----
+const cnt=(a,b)=>((b-a+27)%27)+1;// from a to b inclusive
+function match(){P.forEach((p,i)=>read(i));const B=P[0],G=P[1];
+ const nb=B.n,ng=G.n,rb=B.r,rg=G.r,k=cnt(nb,ng),kr=((rg-rb+12)%12)+1,kr2=((rb-rg+12)%12)+1;
+ const gb=GANA[nb],gg=GANA[ng],lb=LORD[rb],lg=LORD[rg];
+ const vs=d=>{const r=Math.floor(d/30),x=d%30;return r===0||r===1?"C":r===2||r===5||r===6||r===10?"M":r===3||r===11?"J":r===4?"V":r===7?"K":r===8?(x<15?"M":"C"):r===9?(x<15?"C":"J"):"M"};
+ // Ashtakoota
+ const A=[];
+ A.push({n:"Varna",max:1,s:VARNA[rg]<=VARNA[rb]?1:0,w:`Groom ${VN[VARNA[rg]]}, bride ${VN[VARNA[rb]]} — spiritual temperament`});
+ const VI="CMJVK",VM=[[2,1,1,0,1],[0,2,0.5,0,1],[1,0.5,2,1,1],[0,0,0,2,0],[1,1,1,0,2]];const vg=vs(G.deg),vb=vs(B.deg);const VNm={C:"Chatushpada",M:"Manava",J:"Jalachara",V:"Vanachara",K:"Keeta"};
+ A.push({n:"Vashya",max:2,s:VM[VI.indexOf(vg)][VI.indexOf(vb)],w:`${VNm[vg]} and ${VNm[vb]} — mutual attraction and influence`});
+ const tg=x=>![3,5,7].includes(x%9);const t1=tg(cnt(nb,ng)),t2=tg(cnt(ng,nb));
+ A.push({n:"Tara (Dina)",max:3,s:(t1&&t2)?3:(t1||t2)?1.5:0,w:"Birth-star compatibility — health and wellbeing"});
+ A.push({n:"Yoni",max:4,s:YM[YONI[ng]][YONI[nb]],w:`${ANI[YONI[ng]]} and ${ANI[YONI[nb]]} — physical compatibility`});
+ const r1=rel(lg,lb),r2=rel(lb,lg),pr=[r1,r2].sort().join("");const gm=lg===lb?5:{FF:5,FN:4,NN:3,EF:1,EN:0.5,EE:0}[pr];
+ A.push({n:"Graha Maitri",max:5,s:gm,w:`Rasi lords ${lg} and ${lb} — mental wavelength`});
+ const GM={D:{D:6,M:5,R:1},M:{D:6,M:6,R:0},R:{D:1,M:0,R:6}};
+ A.push({n:"Gana",max:6,s:GM[gg][gb],w:`Groom ${GN[gg]}, bride ${GN[gb]} — temperament`});
+ const bk=[2,12,5,9,6,8].includes(kr);
+ A.push({n:"Bhakoot",max:7,s:bk?0:7,w:bk?`Rasis are ${Math.min(kr,kr2)}/${Math.max(kr,kr2)} apart — Bhakoot dosha`:"Rasi placement — family welfare and finances"});
+ const sameNadi=NADI(nb)===NADI(ng);let nadiCancel=sameNadi&&((rb===rg&&nb!==ng)||(nb===ng&&rb!==rg)||(nb===ng&&B.pada!==G.pada));
+ A.push({n:"Nadi",max:8,s:sameNadi?0:8,w:sameNadi?`Both ${NADN[NADI(nb)]} nadi — Nadi dosha${nadiCancel?" (traditionally cancelled here)":""}`:`${NADN[NADI(ng)]} and ${NADN[NADI(nb)]} nadi — health and progeny`});
+ const tot=A.reduce((a,x)=>a+x.s,0);
+ // 10 poruthams (count from bride's star to groom's)
+ const U="Uttama",Mm="Madhyama",X="Not matching";const Pq=[];
+ const r9=k%9;Pq.push({n:"Dina",v:nb===ng?Mm:[2,4,6,8,0].includes(r9)?U:X,w:"Day-to-day harmony and health"});
+ Pq.push({n:"Gana",v:gb===gg?U:(gb!=="R"&&gg!=="R")?Mm:(gg==="R"&&gb!=="R"?X:X),w:`${GN[gb]} & ${GN[gg]} — temperament`});
+ Pq.push({n:"Mahendra",v:[4,7,10,13,16,19,22,25].includes(k)?U:X,w:"Prosperity and children"});
+ Pq.push({n:"Stree Deergha",v:k>=13?U:k>=7?Mm:X,w:`Groom's star is ${k} from bride's — long life and wellbeing of the bride`});
+ const ye=YM[YONI[ng]][YONI[nb]];Pq.push({n:"Yoni",v:YONI[nb]===YONI[ng]?U:ye===0?X:ye>=2?Mm:X,w:`${ANI[YONI[nb]]} & ${ANI[YONI[ng]]} — physical compatibility`});
+ Pq.push({n:"Rasi",v:[2,12,6,8].includes(kr)?X:[5,9].includes(kr)?Mm:U,w:`Groom's rasi is ${kr} from bride's — lineage`});
+ Pq.push({n:"Rasyadhipati",v:lb===lg||(r1!=="E"&&r2!=="E"&&(r1==="F"||r2==="F"))?U:(r1==="E"&&r2==="E")?X:Mm,w:`Lords ${lb} & ${lg} — mutual understanding`});
+ Pq.push({n:"Vasya",v:(VASYA[rb]||[]).includes(rg)||(VASYA[rg]||[]).includes(rb)?U:rb===rg?Mm:X,w:"Mutual attraction"});
+ const sameRaj=RAJ(nb)===RAJ(ng);Pq.push({n:"Rajju",v:sameRaj?X:U,w:sameRaj?`Both ${RAJN[RAJ(nb)]} rajju — considered serious`:`${RAJN[RAJ(nb)]} & ${RAJN[RAJ(ng)]} — longevity of the marriage`,crit:1});
+ const vd=VEDHA.some(([a,b])=>(a===nb&&b===ng)||(a===ng&&b===nb));Pq.push({n:"Vedha",v:vd?X:U,w:vd?"These stars afflict each other":"No mutual affliction between stars",crit:1});
+ const pts=Pq.reduce((a,x)=>a+(x.v===U?1:x.v===Mm?0.5:0),0);
+ return{A,tot,Pq,pts,sameNadi,nadiCancel,sameRaj,vd,bk,B,G}}
+
+function render(){const m=match(),o=$("out");
+ const crit=m.sameRaj||m.vd||(m.sameNadi&&!m.nadiCancel);
+ let verdict,ok=false;
+ if(crit){verdict="Needs an astrologer's review";}
+ else if(m.tot>=25&&m.pts>=6){verdict="Good match";ok=true}
+ else if(m.tot>=18&&m.pts>=5){verdict="Acceptable match";ok=true}
+ else verdict="Weak match";
+ const why=[];if(m.sameRaj)why.push("Rajju dosha");if(m.vd)why.push("Vedha dosha");if(m.sameNadi&&!m.nadiCancel)why.push("Nadi dosha");if(m.bk)why.push("Bhakoot dosha");
+ const cls=(s,mx)=>s/mx>=0.6?"":s/mx>0.25?"md":"lo";
+ const col={Uttama:"var(--grn)",Madhyama:"#c48a00","Not matching":"var(--kum)"};
+ o.innerHTML=`<h2 style="font-size:clamp(30px,5vw,44px);margin-bottom:6px">${esc(m.B.name||"Bride")} &amp; ${esc(m.G.name||"Groom")}: ${verdict.toLowerCase()}</h2>
+ <p class="note" style="margin:0 0 20px">Bride ${NAK[m.B.n]} pada ${m.B.pada}, ${RASI[m.B.r]} · Groom ${NAK[m.G.n]} pada ${m.G.pada}, ${RASI[m.G.r]}</p>
+ <div class="top">
+  <div class="big"><div class="n">${m.pts}<small> / 10</small></div><b>Poruthams</b><div class="note">South Indian 10-porutham check. 6 or more is usually accepted.</div></div>
+  <div class="big"><div class="n">${m.tot}<small> / 36</small></div><b>Guna milan</b><div class="note">Ashtakoota. 18+ acceptable, 25+ good, 32+ excellent.</div></div>
+  <div class="big verdict ${ok?"ok":""}"><h2>${verdict}</h2><p style="margin:8px 0 0">${why.length?"Flagged: "+why.join(", ")+".":"No major dosha in the star match."}</p></div>
+ </div>
+ <div class="sec"><h3>10 poruthams</h3><div class="pg">${m.Pq.map(x=>`<div class="po" style="--k:${col[x.v]}"><b>${x.n}${x.crit?" *":""}</b><em>${x.v}</em><br><span>${esc(x.w)}</span></div>`).join("")}</div>
+ <p class="note">* Rajju and Vedha are treated as essential in most South Indian families — a mismatch there usually outweighs the total.</p></div>
+ <div class="sec"><h3>Ashtakoota — ${m.tot} of 36 gunas</h3><div class="bars">${m.A.map(x=>`<div class="bar"><b>${x.n}</b><div class="t"><i class="${cls(x.s,x.max)}" style="width:${x.s/x.max*100}%"></i></div><span>${x.s} / ${x.max}</span><div class="why">${esc(x.w)}</div></div>`).join("")}</div></div>
+ <div class="sec"><h3>Doshas to discuss</h3><div class="dosha">
+  ${m.sameNadi?`<div><b>Nadi dosha${m.nadiCancel?" — cancelled":""}.</b> Both have ${NADN[NADI(m.B.n)]} nadi. ${m.nadiCancel?"Same rasi with different stars, or same star with different rasi/pada, is a traditional exception (parihara).":"Traditionally linked to health and children; astrologers check for exceptions in the full chart."}</div>`:""}
+  ${m.sameRaj?`<div><b>Rajju dosha.</b> Both stars fall in ${RAJN[RAJ(m.B.n)]} rajju. Many families do not proceed without a remedy or an astrologer's go-ahead.</div>`:""}
+  ${m.vd?`<div><b>Vedha dosha.</b> ${NAK[m.B.n]} and ${NAK[m.G.n]} are a vedha pair.</div>`:""}
+  ${m.bk?`<div><b>Bhakoot dosha.</b> The rasis are in a 2/12, 5/9 or 6/8 relation. It is often cancelled when both rasi lords are the same or friends — here ${LORD[m.B.r]} and ${LORD[m.G.r]}.</div>`:""}
+  <div><b>Not checked:</b> Kuja (Mangal) dosha, lagna, and dasa periods. These need the full birth chart.</div>
+ </div></div>`;
+ $("res").hidden=false;$("res").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}
+$("match").addEventListener("click",render);
+drawChart();
+}
+</script>
+</body>
+</html>
