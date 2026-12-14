@@ -226,12 +226,12 @@ function parseBiodata(text){
   for(let i=0;i<lines.length&&!rs;i++){if(!pref(lines[i])||i===nkLine&&!/ras/i.test(lines[i]))continue;const b=findIn(lines[i],RASV);if(b)rs=b}if(rs)break}
  if(rs)out.rasi=rs.i;
  // place
- for(const L of lines){const m=L.match(/(?:place\s*of\s*birth|birth\s*place|born\s*(?:at|in)|p\.?o\.?b\.?|\bplace)\s*[:\-–]+\s*(.{2,})/i);if(m){out.place=m[1];break}}
+ for(const L of lines){const m=L.match(/(?:place\s*of\s*birth|birth\s*place|born\s*(?:at|in)|p\.?o\.?b\.?|\bplace)\b[^A-Za-z]{1,6}([A-Za-z][A-Za-z.,' ]{1,60}?)(?=\s*(?:[^A-Za-z.,' ]|$))/i);if(m&&!/^(of|birth)\b/i.test(m[1])){out.place=m[1];break}}
  const isLabel=L=>/:\s*$/.test(L)||/^(name|date|time|place|height|complexion|rasi|rashi|nakshatr|gotr|caste|education|qualification|father|mother)\b/i.test(L);
  const alpha=L=>/^[A-Za-z][A-Za-z .,'&\-()]{1,60}$/.test(L);
  if(!out.place&&timeLine>=0){const L=lines[timeLine+1];if(L&&alpha(L)&&!isLabel(L)&&!findIn(L,NAKV)&&!findIn(L,RASV))out.place=L}
  // name
- for(const L of lines){const m=L.match(/^(?:full\s*)?name\s*(?:of\s*(?:the\s*)?(?:boy|girl|bride|groom))?\s*[:\-–]+\s*([A-Za-z][A-Za-z .]{2,50})$/i);if(m){out.name=m[1];break}}
+ for(const L of lines){if(/(father|mother|sister|brother|spouse|grand|uncle|guardian)\W{0,3}s?\s*name/i.test(L))continue;const m=L.match(/\b(?:full\s*)?name\b(?:\s*of\s*(?:the\s*)?(?:boy|girl|bride|groom))?[^A-Za-z]{1,6}([A-Za-z][A-Za-z. ]{2,50}?)(?=\s*(?:[^A-Za-z. ]|$))/i);if(m&&m[1].trim().split(/\s+/).length>=2){out.name=m[1];break}}
  if(!out.name&&dateLine>0){const L=lines[dateLine-1];if(alpha(L)&&!isLabel(L)&&L.split(" ").length>=2&&L.split(" ").length<=5&&!/birth|data|details/i.test(L))out.name=L}
  const tc=s=>s&&s.replace(/[.,\s]+$/,"").toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
  out.name=tc(out.name);out.place=tc(out.place);
