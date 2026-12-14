@@ -23,7 +23,7 @@ button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
 <body>
 
 <style>
-.hero{background:var(--hal);color:#2a1418}
+.hero{background:#f4b400;color:#2a1418}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:36px}
 .hero h1{font-size:clamp(36px,6vw,56px);color:#5a0614}
 .hero p{font-size:18px;max-width:34em;margin:14px 0 0}
@@ -147,7 +147,7 @@ cards.innerHTML=P.map((p,i)=>`<article class="pc" style="--c:${p.c}" id="pc${i}"
 <h2>${p.title}</h2>
 <div class="drop" tabindex="0" role="button" id="dz${i}"><strong>Upload ${p.title.toLowerCase()}'s biodata</strong><span class="note">Photo, screenshot or PDF — tap or drop here</span><input type="file" id="f${i}" accept="image/*,application/pdf,.txt" hidden></div>
 <details class="paste"><summary>Or paste biodata text</summary><textarea id="tx${i}" placeholder="Paste the biodata here (Telugu or English)"></textarea><button class="btn" style="margin-top:8px" id="tb${i}">Read this text</button></details>
-<div class="status" id="st${i}"></div>
+<div class="status" id="st${i}"></div><details class="paste" id="rd${i}" hidden><summary>What the page read</summary><pre id="raw${i}" style="white-space:pre-wrap;font-size:13px;max-height:220px;overflow:auto;background:var(--soft);padding:10px;border-radius:8px"></pre></details>
 <div class="row"><label>Name<input id="name${i}" autocomplete="off"></label><label>Birth place<input id="place${i}" autocomplete="off"></label></div>
 <div class="row three"><label>Date of birth<input type="date" id="dob${i}"></label><label>Time<input type="time" id="tob${i}"></label><label>Time zone<select id="tz${i}"><option value="5.5">IST +5:30</option><option value="4">Gulf +4:00</option><option value="3">+3:00</option><option value="1">UK summer +1</option><option value="0">UK / GMT 0</option><option value="-4">US East summer −4</option><option value="-5">US East −5</option><option value="-7">US West summer −7</option><option value="-8">US West −8</option><option value="8">Singapore +8</option><option value="10">Australia East +10</option></select></label></div>
 <div class="row"><label>Janma nakshatra<select id="n${i}">${nakOpts}</select></label><label>Pada<select id="pada${i}"><option>1</option><option>2</option><option>3</option><option>4</option></select></label></div>
@@ -161,11 +161,11 @@ function recompute(i,from){read(i);const p=P[i],c=fromBirth(p),el=$("calc"+i);le
   h=`Moon at <b>${c.L.toFixed(2)}°</b> sidereal → <b>${NAK[c.n]}</b> pada ${c.pada}, <b>${RASI[c.r]}</b> rasi.`;
   if(c.n!==p.n||c.pada!==p.pada)h+=` <span class="warn">You chose ${NAK[p.n]} pada ${p.pada} instead — that will be used.</span>`;
   if(c.edge<0.25)h+=` <span class="warn">The Moon is close to a pada boundary — a birth time off by ~${Math.max(5,Math.round(c.edge/0.55*60))} min could change it. Cross-check with the biodata.</span>`;
-  if(p.claim!=null&&p.claim!==c.n)h+=` <span class="warn">Biodata says ${NAK[p.claim]}; calculation gives ${NAK[c.n]}. Check the birth time, or pick the star above.</span>`;
+  if(p.claim!=null&&(p.claim!==c.n||(p.claimPada&&p.claimPada!==c.pada)))h+=` <span class="warn">Biodata says ${NAK[p.claim]}${p.claimPada?" pada "+p.claimPada:""}; calculation gives ${NAK[c.n]} pada ${c.pada}. Check the birth time, or pick the star above.</span>`;else if(p.claim!=null)h+=` <span style="color:var(--grn);font-weight:600">✓ Matches the biodata.</span>`;
  }else h=`Rasi: <b>${RASI[p.r]} (${RASIT[p.r]})</b>. Add date and time of birth to calculate the star, or set it above from the biodata.`;
  el.innerHTML=h;drawChart()}
 P.forEach((p,i)=>{load(i);recompute(i);
- for(const f of["dob","tob","tz"])$(f+i).addEventListener("change",()=>{P[i].claim=null;recompute(i)});
+ for(const f of["dob","tob","tz"])$(f+i).addEventListener("change",()=>{P[i].claim=null;P[i].claimPada=null;recompute(i)});
  for(const f of["name","place"])$(f+i).addEventListener("input",()=>{read(i);drawChart()});
  for(const f of["n","pada"])$(f+i).addEventListener("change",()=>recompute(i,"select"));
  const dz=$("dz"+i),fi=$("f"+i);
@@ -173,7 +173,7 @@ P.forEach((p,i)=>{load(i);recompute(i);
  dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("on")});dz.addEventListener("dragleave",()=>dz.classList.remove("on"));
  dz.addEventListener("drop",e=>{e.preventDefault();dz.classList.remove("on");if(e.dataTransfer.files[0])ingest(i,e.dataTransfer.files[0])});
  fi.addEventListener("change",()=>{if(fi.files[0])ingest(i,fi.files[0]);fi.value=""});
- $("tb"+i).addEventListener("click",()=>{const t=$("tx"+i).value.trim();if(t)extract(i,t,[])});
+ $("tb"+i).addEventListener("click",()=>extractText(i));
 });
 
 // ---- chart ----
@@ -184,49 +184,110 @@ function drawChart(){const pos=[[0,1],[0,2],[0,3],[1,3],[2,3],[3,3],[3,2],[3,1],
   h+=`<div><span>${RASI[r]}</span>${(by[r]||[]).map(i=>`<b class="${i?'b':'g'}">${i?'Groom':'Bride'} ☾ ${NAK[P[i].n]}</b>`).join("")}</div>`});
  $("chart").innerHTML=h}
 
+// Biodata text parser: finds values by their pattern, so it works even when OCR
+// separates the label column from the value column.
+const NAKV=[["ashwini","aswini","asvini","ashvini","aswani","ashwani"],["bharani","barani","bharni"],["krittika","kritika","kruthika","kruttika","karthika","krithika","kirthika","kruttika","karthikai","kritthika"],["rohini","rohani"],["mrigashira","mrigasira","mrigasheersham","mrigashirsha","mrugasira","mrigasiram","mrigasheersha","mrugasiram","mrigashiras","mrigashirsham","makayiram"],["ardra","arudra","aridra","thiruvathirai","arudhra","aardra"],["punarvasu","punarvasu","punarpoosam","punarvasam"],["pushya","pushyami","pushyam","poosam","pooyam","pushyamee"],["ashlesha","aslesha","ashlesa","ayilyam","aslesa","ashleshaa"],["magha","makha","magam","makham","maga"],["purvaphalguni","poorvaphalguni","pubba","pooram","purvaphalgun","poorvaphalguni","purvaphalgini","pubbha"],["uttaraphalguni","uttaraphalguni","uthiram","uttaraphalgun","uttara","uthara","utharaphalguni"],["hasta","hastha","hastam","hastham","astham"],["chitra","chitta","chittha","chithra","chithirai","chitha","chittaa","chitthaa"],["swati","swathi","svati","swathy","swathi","swaati"],["vishakha","visakha","vishaka","visakam","vishakam","visaka","vishaakha"],["anuradha","anuraadha","anusham","anuradh"],["jyeshtha","jyeshta","jyesta","jyestha","kettai","jeshta","jyeshtta"],["mula","moola","moolam","mulam","moolaa"],["purvashadha","poorvashada","purvashada","pooradam","purvashadha","purvashada","poorvashadha","purvaashadha","purvashadam"],["uttarashadha","uttarashada","uthradam","uttarashadham","utharashada","uttaraashadha","uttarashadam"],["shravana","sravanam","shravanam","thiruvonam","sravana","shravan","sravan"],["dhanishta","dhanishtha","dhanista","avittam","dhanishtam","danishta"],["shatabhisha","satabhisham","shatabhishak","sathayam","satabisha","shatabhisham","satabhisha","sathabhisham"],["purvabhadra","poorvabhadra","purvabhadrapada","poorattathi","purvabhadrapada","poorvabhadrapada","purvabhadram"],["uttarabhadra","uttarabhadrapada","uthrattathi","uttarabhadram","utharabhadra"],["revati","revathi","revathy","revathi","revathee"]];
+const RASV=[["mesha","mesham","aries","mesh"],["vrishabha","vrushabha","vrishabham","vrushabham","rishabam","taurus","vrishabh","vrushabam","vrishabam","rishabha"],["mithuna","mithunam","midhunam","gemini","mithun","midhuna"],["karka","karkataka","karkatakam","kataka","cancer","karkatam","karkatakam","kadagam"],["simha","simham","leo","simhaa","singh"],["kanya","kanni","virgo","kanyaa"],["tula","thula","tulam","libra","thulam","tulaa"],["vrischika","vrishchika","vruschikam","vrischikam","scorpio","vrushchikam","vrischik","viruchigam"],["dhanus","dhanu","dhanussu","sagittarius","dhanush","dhanur"],["makara","makaram","capricorn","makar"],["kumbha","kumbham","aquarius","kumbh"],["meena","meenam","pisces","meen"]];
+const MON=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+const sq=s=>s.toLowerCase().replace(/[^a-z]/g,"");
+function findIn(line,table){const s=sq(line);let best=null;
+ table.forEach((vs,i)=>vs.forEach(v=>{if(v.length<4&&!new RegExp("\\b"+v+"\\b","i").test(line))return;const k=s.indexOf(v);if(k>=0&&(!best||v.length>best.len))best={i,len:v.length,k}}));
+ return best}
+function parseBiodata(text){
+ const lines=text.split(/\r?\n/).map(l=>l.replace(/[|]/g," ").replace(/\s+/g," ").trim()).filter(Boolean);
+ const out={name:null,dob:null,tob:null,place:null,nakshatra:null,pada:null,rasi:null};
+ let dateLine=-1,timeLine=-1;
+ // date
+ const pad=n=>String(n).padStart(2,"0");
+ const ok=(d,m,y)=>d>=1&&d<=31&&m>=1&&m<=12&&y>=1900&&y<=2030;
+ for(let i=0;i<lines.length&&!out.dob;i++){const L=lines[i];let m,d,mo,y;
+  if((m=L.match(/\b(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{4})\b/))){d=+m[1];mo=+m[2];y=+m[3]}
+  else if((m=L.match(/\b(\d{4})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\b/))){y=+m[1];mo=+m[2];d=+m[3]}
+  else if((m=L.match(/\b(\d{1,2})\s*(?:st|nd|rd|th)?[\s\-.,]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-.,']*(\d{4})\b/i))){d=+m[1];mo=MON.indexOf(m[2].toLowerCase())+1;y=+m[3]}
+  else if((m=L.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-.,]*(\d{1,2})(?:st|nd|rd|th)?[\s,\-]*(\d{4})\b/i))){mo=MON.indexOf(m[1].toLowerCase())+1;d=+m[2];y=+m[3]}
+  if(m&&ok(d,mo,y)){out.dob=`${y}-${pad(mo)}-${pad(d)}`;dateLine=i}}
+ // time
+ const timeRe=/(?<![\d.\/\-])(\d{1,2})\s*[:.]\s*(\d{2})(?:\s*[:.]\s*\d{2})?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs|hours|hr)?(?![\d.\/\-]*\d)/i;
+ const scored=[];
+ lines.forEach((L,i)=>{if(/height|feet|ft\b|cm\b|lpa|lakh|income|salary|\+\d|phone|ph\s*no|mobile/i.test(L))return;const m=L.match(timeRe);if(!m)return;
+  const lab=/time|tob|birth/i.test(L);if(!m[3]&&!lab&&!/:/.test(m[0]))return;let h=+m[1],mi=+m[2];if(h>23||mi>59)return;
+  let ap=(m[3]||"").toLowerCase().replace(/[^ap]/g,"");if(!ap&&/\b(evening|night|afternoon)\b/i.test(L)&&h<12)ap="p";
+  if(ap==="p"&&h<12)h+=12;if(ap==="a"&&h===12)h=0;
+  scored.push({i,v:`${pad(h)}:${pad(mi)}`,s:(m[3]?2:0)+(lab?2:0)+(/:/.test(m[0])?1:0)})});
+ if(scored.length){scored.sort((a,b)=>b.s-a.s||a.i-b.i);out.tob=scored[0].v;timeLine=scored[0].i}
+ // nakshatra + pada
+ let nk=null,nkLine=-1;
+ for(const pref of [L=>/pad|naksh|nakshatram|star|nakshtra|natchathiram/i.test(L),L=>L.split(" ").length<=4,()=>true]){
+  for(let i=0;i<lines.length&&!nk;i++){if(!pref(lines[i]))continue;const b=findIn(lines[i],NAKV);if(b){nk=b;nkLine=i}}if(nk)break}
+ if(nk){out.nakshatra=nk.i;const L=lines[nkLine];const m=L.match(/\b([1-4])\s*(?:st|nd|rd|th)?\s*(?:pa+d|ch|charan|quarter)/i)||L.match(/pa+d[a-z]*\s*[:\-]?\s*([1-4])\b/i)||L.match(/[\s\-–(]([1-4])\s*\)?\s*$/);if(m)out.pada=+m[1]}
+ // rasi
+ let rs=null;
+ for(const pref of [L=>/ras|rashi|raasi|moon\s*sign|sign/i.test(L),L=>L.split(" ").length<=4,()=>true]){
+  for(let i=0;i<lines.length&&!rs;i++){if(!pref(lines[i])||i===nkLine&&!/ras/i.test(lines[i]))continue;const b=findIn(lines[i],RASV);if(b)rs=b}if(rs)break}
+ if(rs)out.rasi=rs.i;
+ // place
+ for(const L of lines){const m=L.match(/(?:place\s*of\s*birth|birth\s*place|born\s*(?:at|in)|p\.?o\.?b\.?|\bplace)\s*[:\-–]+\s*(.{2,})/i);if(m){out.place=m[1];break}}
+ const isLabel=L=>/:\s*$/.test(L)||/^(name|date|time|place|height|complexion|rasi|rashi|nakshatr|gotr|caste|education|qualification|father|mother)\b/i.test(L);
+ const alpha=L=>/^[A-Za-z][A-Za-z .,'&\-()]{1,60}$/.test(L);
+ if(!out.place&&timeLine>=0){const L=lines[timeLine+1];if(L&&alpha(L)&&!isLabel(L)&&!findIn(L,NAKV)&&!findIn(L,RASV))out.place=L}
+ // name
+ for(const L of lines){const m=L.match(/^(?:full\s*)?name\s*(?:of\s*(?:the\s*)?(?:boy|girl|bride|groom))?\s*[:\-–]+\s*([A-Za-z][A-Za-z .]{2,50})$/i);if(m){out.name=m[1];break}}
+ if(!out.name&&dateLine>0){const L=lines[dateLine-1];if(alpha(L)&&!isLabel(L)&&L.split(" ").length>=2&&L.split(" ").length<=5&&!/birth|data|details/i.test(L))out.name=L}
+ const tc=s=>s&&s.replace(/[.,\s]+$/,"").toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+ out.name=tc(out.name);out.place=tc(out.place);
+ return out}
+
 // ---- reading biodata ----
-let sample=null;window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{});
+let sample=null;try{window.claude?.use?.("sample").then(s=>{sample=s}).catch(()=>{})}catch(e){}
 const st=(i,m,w)=>{const e=$("st"+i);e.textContent=m;e.className="status"+(w?" warn":"")};
-async function pdfImages(file){const lib=window.pdfjsLib;if(!lib)throw new Error("PDF reader still loading — try again in a moment");if(!lib.GlobalWorkerOptions.workerSrc)lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
- const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];let text="";
- for(let n=1;n<=Math.min(doc.numPages,2);n++){const pg=await doc.getPage(n);try{const tc=await pg.getTextContent();text+=tc.items.map(x=>x.str).join(" ")+"\n"}catch(e){}
-  const vp=pg.getViewport({scale:1.6});const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;out.push(await new Promise(r=>cv.toBlob(r,"image/jpeg",0.85)))}
- return{images:out,text}}
-async function shrink(file){try{const bm=await createImageBitmap(file);const s=Math.min(1,1800/Math.max(bm.width,bm.height));const cv=document.createElement("canvas");cv.width=bm.width*s;cv.height=bm.height*s;cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,"image/jpeg",0.88))}catch(e){return file}}
-async function ingest(i,file){
- if(!sample){st(i,"Reading uploads isn't available in this view. Type the date, time and star from the biodata below.",1);return}
- st(i,"Opening "+file.name+"…");
- try{if(/\.txt$/i.test(file.name)||file.type.startsWith("text/"))return extract(i,await file.text(),[]);
-  if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){const {images,text}=await pdfImages(file);return extract(i,text,images)}
-  if(file.type.startsWith("image/"))return extract(i,"",[await shrink(file)]);
-  st(i,"Please upload a photo, screenshot or PDF of the biodata.",1)}catch(e){st(i,"Couldn't open that file: "+e.message,1)}}
-async function extract(i,text,images){
- if(!sample){st(i,"Reading biodata isn't available in this view. Type the details below.",1);return}
- st(i,"Reading the biodata…");
- const prompt=`You are reading an Indian marriage biodata (it may be in English, Telugu, Tamil, Kannada, Hindi or mixed). Extract the person's birth details. Reply with ONLY a JSON object, no other text:
-{"name":string|null,"dob":"YYYY-MM-DD"|null,"tob":"HH:MM" 24-hour|null,"place":string|null,"nakshatra":one of ${JSON.stringify(NAK)} or null,"pada":1-4|null,"rasi":one of ${JSON.stringify(RASI)} or null,"gender":"male"|"female"|null}
-Map regional names to these (e.g. Pushyami→Pushya, Arudra→Ardra, Makha→Magha, Pubba→Purva Phalguni, Uttara→Uttara Phalguni, Chitta→Chitra, Moola→Mula, Sravanam→Shravana, Satabhisham→Shatabhisha, Karkatakam→Karka, Simham→Simha, Meenam→Meena, Vrischikam→Vrischika). Convert AM/PM and "hrs" times to 24-hour. Use null for anything not written; never guess.${text?"\n\nBiodata text:\n"+text.slice(0,6000):""}`;
- try{let v;const opts={modelTier:"default"};if(images.length)opts.images=images;
-  if(sample.json)v=await sample.json(prompt,opts);else{const r=await sample(prompt,opts);v=JSON.parse(r.text.match(/\{[\s\S]*\}/)[0])}
-  if(typeof v==="string")v=JSON.parse(v.match(/\{[\s\S]*\}/)[0]);
-  apply(i,v)}catch(e){st(i,e.code==="rate_limited"?"Too many requests — wait a minute and try again.":e.code==="not_granted"?"Reading biodata wasn't allowed. Type the details below.":"Couldn't read it clearly. Try a sharper photo, or type the details below.",1)}}
+const showRaw=(i,t)=>{if(!t)return;$("raw"+i).textContent=t;$("rd"+i).hidden=false};
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("couldn't load "+src));document.head.appendChild(s)})}
+async function pdfData(file){const lib=window.pdfjsLib;if(!lib)throw new Error("PDF reader still loading — try again in a moment");if(!lib.GlobalWorkerOptions.workerSrc)lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const images=[];let text="";
+ for(let n=1;n<=Math.min(doc.numPages,2);n++){const pg=await doc.getPage(n);try{const tc=await pg.getTextContent();let last=null;for(const it of tc.items){const y=Math.round(it.transform[5]);text+=(last!==null&&Math.abs(y-last)>3?"\n":" ")+it.str;last=y}text+="\n"}catch(e){}
+  const vp=pg.getViewport({scale:2});const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;images.push(cv)}
+ return{images,text}}
+async function toCanvas(file,target){const bm=await createImageBitmap(file);const s=Math.min(3,target/Math.max(bm.width,bm.height));const cv=document.createElement("canvas");cv.width=Math.round(bm.width*s);cv.height=Math.round(bm.height*s);const g=cv.getContext("2d");g.drawImage(bm,0,0,cv.width,cv.height);return cv}
+function grey(cv){const g=cv.getContext("2d"),d=g.getImageData(0,0,cv.width,cv.height),a=d.data;for(let k=0;k<a.length;k+=4){let v=0.299*a[k]+0.587*a[k+1]+0.114*a[k+2];v=v<150?Math.max(0,v*0.7):Math.min(255,v*1.15+20);a[k]=a[k+1]=a[k+2]=v}g.putImageData(d,0,0);return cv}
+const blob=cv=>new Promise(r=>cv.toBlob(r,"image/jpeg",0.88));
+async function ocr(i,canvases){if(!window.Tesseract){st(i,"Loading the text reader (first time takes a few seconds)…");await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js")}
+ const w=await Tesseract.createWorker("eng",1,{logger:m=>{if(m.status==="recognizing text")st(i,"Reading text from the photo… "+Math.round(m.progress*100)+"%")}});
+ let t="";try{for(const cv of canvases){const r=await w.recognize(grey(cv));t+=r.data.text+"\n"}}finally{await w.terminate()}return t}
+const useful=v=>v&&(v.dob||v.nakshatra!=null);
+async function ingest(i,file){st(i,"Opening "+file.name+"…");$("rd"+i).hidden=true;
+ try{let text="",canvases=[];
+  if(/\.txt$/i.test(file.name)||file.type.startsWith("text/"))text=await file.text();
+  else if(file.type==="application/pdf"||/\.pdf$/i.test(file.name)){const d=await pdfData(file);text=d.text;canvases=d.images}
+  else if(file.type.startsWith("image/")||/\.(jpe?g|png|webp|heic)$/i.test(file.name))canvases=[await toCanvas(file,2200)];
+  else{st(i,"Please upload a photo, screenshot or PDF of the biodata.",1);return}
+  // 1. text already in the file
+  if(text.trim()){const v=parseBiodata(text);if(useful(v)){showRaw(i,text);return apply(i,named(v))}}
+  // 2. Claude, where this page can ask it
+  if(sample){try{const v=await askClaude(i,text,await Promise.all(canvases.map(async c=>blob(await shrinkCv(c)))));if(useful(v))return apply(i,v)}catch(e){}}
+  // 3. on-device OCR
+  if(canvases.length){const t=await ocr(i,canvases);showRaw(i,t);const v=parseBiodata(t);if(useful(v))return apply(i,named(v));st(i,"Couldn't find the birth details in that photo. Check 'What the page read', or type them below.",1);return}
+  st(i,"Couldn't find birth details — please type them below.",1)}
+ catch(e){st(i,"Couldn't read that file ("+e.message+"). Please type the details below.",1)}}
+async function shrinkCv(cv){const s=Math.min(1,1600/Math.max(cv.width,cv.height));if(s===1)return cv;const c=document.createElement("canvas");c.width=cv.width*s;c.height=cv.height*s;c.getContext("2d").drawImage(cv,0,0,c.width,c.height);return c}
+const named=v=>({...v,nakshatra:v.nakshatra!=null?NAK[v.nakshatra]:null,rasi:v.rasi!=null?RASI[v.rasi]:null});
+async function extractText(i){const t=$("tx"+i).value.trim();if(!t)return;showRaw(i,"");const v=parseBiodata(t);if(useful(v))return apply(i,named(v));if(sample){try{const w=await askClaude(i,t,[]);if(useful(w))return apply(i,w)}catch(e){}}st(i,"Couldn't find birth details in that text — please type them below.",1)}
+async function askClaude(i,text,images){st(i,"Reading the biodata…");
+ const prompt=`You are reading an Indian marriage biodata (English, Telugu, Tamil, Kannada, Hindi or mixed). Labels and values may be in separate columns. Extract the person's own birth details (not the parents'). Reply with ONLY a JSON object:
+{"name":string|null,"dob":"YYYY-MM-DD"|null,"tob":"HH:MM" 24-hour|null,"place":string|null,"nakshatra":one of ${JSON.stringify(NAK)} or null,"pada":1-4|null,"rasi":one of ${JSON.stringify(RASI)} or null}
+Dates like 05.08.2000 are day.month.year. Map regional spellings (Kruthika→Krittika, Chitta→Chitra, Pushyami→Pushya, Arudra→Ardra, Makha→Magha, Pubba→Purva Phalguni, Moola→Mula, Sravanam→Shravana, Satabhisham→Shatabhisha, Karkatakam→Karka, Simham→Simha, Meenam→Meena, Vrishabham→Vrishabha). Convert AM/PM to 24-hour. Use null for anything not written; never guess.${text?"\n\nBiodata text:\n"+text.slice(0,6000):""}`;
+ const opts={};if(images.length)opts.images=images;
+ const r=await sample(prompt,opts);const m=(r.text||"").match(/\{[\s\S]*\}/);if(!m)throw new Error("no json");return JSON.parse(m[0])}
 function apply(i,v){const p=P[i];const got=[];
- if(v.name){$("name"+i).value=v.name;got.push("name")}
- if(v.place){$("place"+i).value=v.place;got.push("place")}
- if(v.dob&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)){$("dob"+i).value=v.dob;got.push("date")}
- if(v.tob&&/^\d{1,2}:\d{2}$/.test(v.tob)){$("tob"+i).value=v.tob.padStart(5,"0");got.push("time")}
- const ni=NAK.indexOf(v.nakshatra),ri=RASI.indexOf(v.rasi);
- if(!v.dob||!v.tob){if(v.dob)$("tob"+i).value="";}
- p.claim=ni>=0?ni:null;
- const hasBirth=$("dob"+i).value&&$("tob"+i).value&&v.dob&&v.tob;
- if(hasBirth)recompute(i);
- else{ if(!v.dob||!v.tob){$("dob"+i).value=v.dob||"";$("tob"+i).value=v.tob||""}
-  if(ni>=0){let pd=v.pada>=1&&v.pada<=4?v.pada:1;if(!(v.pada>=1)&&ri>=0){for(let k=1;k<=4;k++)if(Math.floor((ni*4+k-1)/9)===ri){pd=k;break}}$("n"+i).value=ni;$("pada"+i).value=pd;got.push("star")}
-  recompute(i,"select")}
- if(ni>=0&&hasBirth)got.push("star");
- st(i,got.length?`Read: ${got.join(", ")}. Please check the details below.`:"Couldn't find birth details in it — please type them below.",!got.length);
- if(!hasBirth&&ni<0)st(i,"No birth time or star found — please type them below.",1);
- $("sampleNote").textContent="";}
+ $("name"+i).value=v.name||"";$("place"+i).value=v.place||"";if(v.name)got.push("name");if(v.place)got.push("place");
+ const dob=v.dob&&/^\d{4}-\d{2}-\d{2}$/.test(v.dob)?v.dob:"",tob=v.tob&&/^\d{1,2}:\d{2}$/.test(v.tob)?v.tob.padStart(5,"0"):"";
+ $("dob"+i).value=dob;$("tob"+i).value=tob;if(dob)got.push("date of birth");if(tob)got.push("time");
+ const ni=NAK.indexOf(v.nakshatra),ri=RASI.indexOf(v.rasi);let pd=v.pada>=1&&v.pada<=4?+v.pada:null;
+ if(ni>=0&&!pd&&ri>=0){for(let k=1;k<=4;k++)if(Math.floor((ni*4+k-1)/9)===ri){pd=k;break}}
+ p.claim=ni>=0?ni:null;p.claimPada=pd;
+ if(ni>=0){got.push("star");$("n"+i).value=ni;$("pada"+i).value=pd||1}
+ if(dob&&tob)recompute(i);else recompute(i,"select");
+ st(i,got.length?`Read: ${got.join(", ")}. Please check below.`:"Couldn't find birth details — please type them below.",!got.length);
+ $("sampleNote").textContent="";$("res").hidden=true}
 
 // ---- matching ----
 const cnt=(a,b)=>((b-a+27)%27)+1;// from a to b inclusive
